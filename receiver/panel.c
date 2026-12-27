@@ -1,5 +1,4 @@
-// JC4827W543: low-rate, write-only NV3041A QSPI and GT911 touch.
-#include <soc/gpio_reg.h>
+// Receiver UI loop. Board-specific panel, touch and backlight I/O: board.inc.
 #include <stdlib.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/i2c.h>
@@ -11,49 +10,6 @@
 extern unsigned panel_links(void);
 extern bool panel_sleeping(unsigned i);
 static const struct device *const bus = DEVICE_DT_GET(DT_NODELABEL(i2c0));
-static const struct device *bank(int n) {
-  return n < 32 ? DEVICE_DT_GET(DT_NODELABEL(gpio0))
-                : DEVICE_DT_GET(DT_NODELABEL(gpio1));
-}
-static void output(int n, bool high) {
-  gpio_pin_configure(bank(n), n % 32,
-                     high ? GPIO_OUTPUT_HIGH : GPIO_OUTPUT_LOW);
-}
-#define CS BIT(13)
-#define CLK BIT(15)
-#define D0 BIT(21)
-#define QUAD (BIT(16) | BIT(8) | BIT(7))
-static inline void pulse(void) {
-  sys_write32(CLK, GPIO_OUT1_W1TS_REG);
-  sys_write32(CLK, GPIO_OUT1_W1TC_REG);
-}
-static void serial(uint8_t v) {
-  for (int i = 7; i >= 0; i--) {
-    sys_write32(D0, (v & BIT(i)) ? GPIO_OUT_W1TS_REG : GPIO_OUT_W1TC_REG);
-    pulse();
-  }
-}
-static void begin(uint8_t prefix, uint8_t reg) {
-  sys_write32(CS, GPIO_OUT1_W1TC_REG);
-  serial(prefix);
-  serial(0);
-  serial(reg);
-  serial(0);
-}
-static void end(void) { sys_write32(CS, GPIO_OUT1_W1TS_REG); }
-static void cmd(uint8_t r) {
-  begin(2, r);
-  end();
-}
-static void range(uint8_t r, int start, int len) {
-  int last = start + len - 1;
-  begin(2, r);
-  serial(start >> 8);
-  serial(start);
-  serial(last >> 8);
-  serial(last);
-  end();
-}
 #include "theme.h"
 static bool tray = false, silver = false;
 static unsigned page;
@@ -82,28 +38,6 @@ static unsigned menu;
 atomic_t menu_request;
 #include "flush.inc"
 #include <string.h>
-static void lcd_init(void) {
-
-  output(45, true);
-  output(47, false);
-  output(21, false);
-  output(48, false);
-  output(40, false);
-  output(39, false);
-  static const uint8_t regs[][2] = {
-#include "panel_regs.inc"
-  };
-  for (int i = 0; i < ARRAY_SIZE(regs); i++) {
-    begin(2, regs[i][0]);
-    serial(regs[i][1]);
-    end();
-  }
-  cmd(0x11);
-  k_msleep(120);
-  cmd(0x21);
-  cmd(0x29);
-  k_msleep(50);
-}
 static bool usb_ready(void) {
   return zmk_usb_is_hid_ready() &&
          zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB;
@@ -128,13 +62,7 @@ static atomic_t gt_valid;
 static bool touch_init(void) {
   if (!device_is_ready(bus))
     return false;
-  output(38, false);
-  output(3, false);
-  k_msleep(15);
-  gpio_pin_set(bank(38), 6, 1);
-  k_msleep(60);
-  gpio_pin_configure(bank(3), 3, GPIO_INPUT);
-  k_msleep(60);
+  board_touch_reset();
   uint8_t id[4];
   if (read_gt(0x8140, id, 4) || memcmp(id, "911", 3)) return false;
   if (!read_gt(0x8047, gt_snapshot, sizeof gt_snapshot)) {
@@ -372,16 +300,11 @@ static int tap(void) {
 extern int panel_battery(unsigned side);
 extern int panel_signal(int i);
 // Count printable presses only. No key identities retained.
-#include <zephyr/drivers/pwm.h>
 static void backlight(int pct) {
   static int previous = -1;
   if (pct == previous)
     return;
-  const struct device *dev = DEVICE_DT_GET(DT_NODELABEL(ledc0));
-  if (!device_is_ready(dev) ||
-      pwm_set(dev, 0, PWM_USEC(500), PWM_USEC(5) * pct, 0)) {
-    output(1, pct > 0);
-  }
+  board_backlight(pct);
   previous = pct;
 }
 #include "pages.inc"
@@ -421,7 +344,7 @@ static int boot_seconds(const char *key, size_t len, settings_read_cb read, void
 SETTINGS_STATIC_HANDLER_DEFINE(shuniu_sleep, "panel/halfsec", NULL, boot_seconds, NULL, NULL);
 SETTINGS_STATIC_HANDLER_DEFINE(shuniu_power, "panel/power1", NULL, boot_policy, NULL, NULL);
 static void panel(void *a, void *b, void *c) {
-  lcd_init();
+  board_lcd_init();
   settings_load_subtree_direct("panel/rotation", load_angle, NULL);
   settings_load_subtree_direct("panel/angles", load_angles, NULL);
   if (!(angles_enabled & BIT(turn))) turn = next_angle(turn, angles_enabled);

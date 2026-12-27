@@ -18,11 +18,11 @@ Start with the smallest change you can test. Keep the existing Guition build as 
 | Bring-up step | Current code to inspect | What the owner can verify |
 | --- | --- | --- |
 | USB and memory | `central.sh`, `receiver/receiver.overlay`, `receiver/receiver.conf` | USB enumerates reliably, including after a cold start. |
-| Display | `receiver/panel.c`, `panel_regs.inc`, `qspi.inc`, `flush.inc` | Draw red, green and blue bars and a one-pixel border. Check color order, offsets and orientation. |
+| Display | `receiver/board.inc` (interface), `board_jc4827w543.inc`, `panel_regs.inc`, `qspi.inc` | Draw red, green and blue bars and a one-pixel border. Check color order, offsets and orientation. |
 | Touch | `receiver/gt911.inc`, `orientation.h`, `digitizer.inc` | Tap the center and each visible edge. Check lift and rotation. Disable gestures the controller cannot report. |
 | Layout and capture | `receiver/views.inc`, `tall.inc`, `mirror.inc`, `host/src/protocol.rs` | Text and controls fit. Screenshots match the visible area. |
 
-The current driver writes GPIO registers directly. Changing only the pin numbers may be insufficient. Never apply GT911 calibration data from another unit. The current simulator and Rust screenshot decoder assume 480 × 272; a passing simulation does not validate different geometry.
+Add a board file that implements `receiver/board.inc` instead of editing `panel.c`. The Guition driver writes GPIO registers directly. Changing only the pin numbers may be insufficient. Never apply GT911 calibration data from another unit. The current simulator and Rust screenshot decoder assume 480 × 272; a passing simulation does not validate different geometry.
 
 ## Report the result
 

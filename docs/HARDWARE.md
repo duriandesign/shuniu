@@ -17,7 +17,7 @@ Check the **back of the PCB**, not just the listing photo. “4.3-inch ESP32 dis
 
 For other keyboards, check the [split protocol and layout](MIGRATION.md#other-zmk-split-keyboards). A ZMK build does not guarantee a compatible position map.
 
-Only the listed display combination is targeted; the prototype is not a certification of every PCB revision. Resistive touch, a different LCD driver, USB-to-UART-only boards, different flash layouts and similar model suffixes require independent review. Compare `receiver/panel.c`, `receiver/qspi.inc`, `receiver/receiver.overlay` and `receiver/receiver.conf` with the board schematic. Do not infer the physical board from the generic Zephyr build target.
+Only the listed display combination is targeted; the prototype is not a certification of every PCB revision. Resistive touch, a different LCD driver, USB-to-UART-only boards, different flash layouts and similar model suffixes require independent review. Compare `receiver/board_jc4827w543.inc`, `receiver/qspi.inc`, `receiver/receiver.overlay` and `receiver/receiver.conf` with the board schematic. Do not infer the physical board from the generic Zephyr build target.
 
 An existing nRF dongle is not required. Keep it intact for rollback. The ESP32-S3 itself is the central; the halves are wireless, the host link is wired. Test on the bench before closing the enclosure. Continue with [migration](MIGRATION.md).
 
