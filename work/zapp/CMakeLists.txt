@@ -139,6 +139,12 @@ if(NOT SHUNIU_VID MATCHES "^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$" OR NOT SHUNIU_PID
   message(FATAL_ERROR "Configure an authorized USB identity using central.sh")
 endif()
 target_compile_definitions(app PRIVATE SHUNIU_VID=0x${SHUNIU_VID} SHUNIU_PID=0x${SHUNIU_PID})
+# central.sh selects the matching overlay and configuration for each board.
+if(SHUNIU_BOARD STREQUAL "waveshare_lcd4")
+  target_compile_definitions(app PRIVATE SHUNIU_BOARD_WAVESHARE_LCD4=1)
+elseif(DEFINED SHUNIU_BOARD AND NOT SHUNIU_BOARD STREQUAL "jc4827w543")
+  message(FATAL_ERROR "Unknown SHUNIU_BOARD: ${SHUNIU_BOARD}")
+endif()
 
 if(SHUNIU_CUSTOM_LAYOUT)
   target_compile_definitions(app PRIVATE SHUNIU_CUSTOM_LAYOUT=1)

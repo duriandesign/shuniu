@@ -120,6 +120,7 @@ static int tap(void) {
   atomic_inc(&touch_polls);
   int points = read_contacts(b, finger_down || tracking);
   if (points < 0) return -1;
+  points = board_touch_map(b, points);
   if (dragging_timeout) {
     if (points != 1 || cancel_touch || !display_settings()) {
       dragging_timeout = false;

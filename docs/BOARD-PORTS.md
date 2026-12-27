@@ -2,7 +2,7 @@
 
 **You can help without writing code.** If you own a board, [open a board issue](https://github.com/Ivan-Malinovski/shuniu/issues/new?template=display-board.yml) or offer to test in an existing one. A developer can work from your schematic while you verify the result on your hardware.
 
-Only the [Guition JC4827W543 IPS](HARDWARE.md) has been tested. Board selection is [planned](../ROADMAP.md), not implemented. A [keyboard profile](LAYOUTS.md) does not change the display driver. **Do not flash the Guition image to a different board.**
+Only the [Guition JC4827W543 IPS](HARDWARE.md) has been tested. `SHUNIU_BOARD` in `central.sh` selects the receiver board; the default is the Guition. A [keyboard profile](LAYOUTS.md) does not change the display driver. **Do not flash the Guition image to a different board.**
 
 ## Start with the schematic
 
@@ -24,7 +24,17 @@ Start with the smallest change you can test. Keep the existing Guition build as 
 
 Add a board file that implements `receiver/board.inc` instead of editing `panel.c`. The Guition driver writes GPIO registers directly. Changing only the pin numbers may be insufficient. Never apply GT911 calibration data from another unit. The current simulator and Rust screenshot decoder assume 480 × 272; a passing simulation does not validate different geometry.
 
-## Report the result
+## Port in progress: Waveshare ESP32-S3-Touch-LCD-4 V3.0
+
+**Untested on hardware.** Build with `SHUNIU_BOARD=waveshare_lcd4 bash central.sh`. Files: `receiver/board_waveshare_lcd4.inc`, `panel_regs_st7701.inc`, `waveshare_lcd4.overlay` and `waveshare_lcd4.conf`.
+
+- 480×480 ST7701S RGB panel streamed from a PSRAM frame buffer at about 40 Hz. The DMA restarts at every vertical blank, so a flash write can disturb one frame.
+- The 480×272 interface is centred; touches on the bands above and below are ignored. Display and touch are turned 180 degrees, as in Waveshare's demo (`WS_ROTATE_180`).
+- The backlight is on or off only. Brightness settings and the dimmed idle screen have no effect.
+- UART0 (GPIO43/44) is wired to the RS485 transceiver, so console output reaches the RS485 terminals.
+- Flash stays at the 4 MB layout. Precision touch profiles match only the Guition GT911 configuration; expect them to report unsupported.
+
+
 
 Run the [contribution checks](../CONTRIBUTING.md) and state which board configuration they actually built. Synthetic images are never for flashing. Use a private, board-specific build and a recovery plan for hardware checks.
 

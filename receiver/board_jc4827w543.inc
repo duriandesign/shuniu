@@ -136,6 +136,11 @@ static void board_touch_reset(void) {
   gpio_pin_configure(bank(3), 3, GPIO_INPUT);
   k_msleep(60);
 }
+// Touch already reports native panel coordinates.
+static inline int board_touch_map(uint8_t *b, int points) {
+  ARG_UNUSED(b);
+  return points;
+}
 static void board_backlight(int pct) {
   const struct device *dev = DEVICE_DT_GET(DT_NODELABEL(ledc0));
   if (!device_is_ready(dev) ||

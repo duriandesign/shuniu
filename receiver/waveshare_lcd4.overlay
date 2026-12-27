@@ -1,0 +1,19 @@
+/*
+ * Waveshare ESP32-S3-Touch-LCD-4 V3.0. Applied after receiver.overlay, which
+ * stays the Guition JC4827W543 configuration.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ESP32-S3-WROOM-1-N16R8: 8 MB octal PSRAM holds the RGB frame buffer.
+ * Flash stays at the 4 MB layout from receiver.overlay. */
+&psram0 { size = <DT_SIZE_M(8)>; };
+
+/* GT911, TCA9554, PCF85063 and SW6106 share this bus. */
+&i2c0_default { group1 { pinmux = <I2C0_SDA_GPIO15>, <I2C0_SCL_GPIO7>; }; };
+
+/* The backlight is an expander pin. GPIO1 is the ST7701S SPI data line. */
+&ledc0 { status = "disabled"; };
+
+/* The DevKitC base enables SPI2 on GPIO10-13, the panel's green lines. */
+&spi2 { status = "disabled"; };
