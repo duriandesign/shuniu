@@ -206,8 +206,17 @@ static void ws_rgb_start(void) {
 // Two palette pixels per byte (low nibble first) to two RGB565 pixels.
 static uint32_t ws_pairs[256];
 static int ws_theme = -1;
+// Write CPU changes back to PSRAM before the DMA reads them. The HAL's
+// patched Cache_WriteBack_Addr needs an assembly helper that Zephyr's HAL
+// build does not compile. Every flush here is whole rows of a 64-byte aligned
+// buffer, so only the patch's aligned path applies: the ROM write-back with
+// D-cache autoload suspended (esp_rom_cache_esp32s2_esp32s3.c).
+_Static_assert(WS_ROW_BYTES % 64 == 0, "rows must be whole cache lines");
+extern int rom_Cache_WriteBack_Addr(uint32_t addr, uint32_t size);
 static void ws_flush(const void *start, size_t bytes) {
-  Cache_WriteBack_Addr((uint32_t)(uintptr_t)start, bytes);
+  uint32_t autoload = Cache_Suspend_DCache_Autoload();
+  rom_Cache_WriteBack_Addr((uint32_t)(uintptr_t)start, bytes);
+  Cache_Resume_DCache_Autoload(autoload);
 }
 static void ws_fill_rows(int first, int count, uint16_t color) {
   uint16_t *p = &ws_fb[first * WS_SIZE];

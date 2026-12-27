@@ -124,10 +124,22 @@ static int esp_intr_alloc(int source, int flags, void (*handler)(void *), void *
   return 0;
 }
 // Cache write-back: the board passes a 32-bit address; recover the offset.
+// The ROM call is only safe for whole cache lines with autoload suspended.
 static uint8_t flushed[480 * 480 * 2];
 static uint32_t fb_base32;
-static int Cache_WriteBack_Addr(uint32_t addr, uint32_t size) {
+static int autoload_suspended;
+static uint32_t Cache_Suspend_DCache_Autoload(void) {
+  assert(!autoload_suspended);
+  autoload_suspended = 1;
+  return 0x5a;
+}
+static void Cache_Resume_DCache_Autoload(uint32_t autoload) {
+  assert(autoload_suspended && autoload == 0x5a);
+  autoload_suspended = 0;
+}
+int rom_Cache_WriteBack_Addr(uint32_t addr, uint32_t size) {
   uint32_t offset = addr - fb_base32;
+  assert(autoload_suspended && offset % 64 == 0 && size % 64 == 0);
   assert(offset + size <= sizeof flushed);
   memset(flushed + offset, 1, size);
   return 0;
