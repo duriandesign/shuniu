@@ -6,7 +6,8 @@
  */
 
 /* ESP32-S3-WROOM-1-N16R8: 8 MB octal PSRAM holds the RGB frame buffer.
- * Flash stays at the 4 MB layout from receiver.overlay. */
+ * Flash uses the 4 MB layout from receiver.overlay; the other 12 MB is
+ * unused. */
 &psram0 { size = <DT_SIZE_M(8)>; };
 
 /* GT911, TCA9554, PCF85063 and SW6106 share this bus. */

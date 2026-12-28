@@ -32,7 +32,8 @@ Common to both:
 
 - 480×480 ST7701 RGB panel streamed from a PSRAM frame buffer at about 40 Hz. The DMA restarts at every vertical blank, so a flash write can disturb one frame.
 - The 480×272 interface is centred; touches on the bands above and below are ignored. Display and touch are turned 180 degrees (`WS_ROTATE_180`).
-- Flash stays at the 4 MB layout. Precision touch profiles match only the Guition GT911 configuration; expect them to report unsupported.
+- Both modules have 16 MB of flash. The image uses the Guition's 4 MB layout, so the settings partition sits at the same address on every board and the other 12 MB is unused. A 16 MB layout would move the settings partition; switch before the first flash, or stored bonds and settings are lost.
+- Precision touch profiles match only the Guition GT911 configuration; expect them to report unsupported.
 
 LCD-4 V3.0:
 
