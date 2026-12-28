@@ -21,7 +21,9 @@
 // counters from flush.inc, and the Zephyr headers included by panel.c.
 // Native geometry is still 480x272 throughout the shared code.
 // Select a board with SHUNIU_BOARD in central.sh; the default is the Guition.
-#if defined(SHUNIU_BOARD_WAVESHARE_LCD4)
+#if defined(SHUNIU_BOARD_WAVESHARE_LCD4B)
+#include "board_waveshare_lcd4b.inc"
+#elif defined(SHUNIU_BOARD_WAVESHARE_LCD4)
 #include "board_waveshare_lcd4.inc"
 #else
 #include "board_jc4827w543.inc"

@@ -142,6 +142,8 @@ target_compile_definitions(app PRIVATE SHUNIU_VID=0x${SHUNIU_VID} SHUNIU_PID=0x$
 # central.sh selects the matching overlay and configuration for each board.
 if(SHUNIU_BOARD STREQUAL "waveshare_lcd4")
   target_compile_definitions(app PRIVATE SHUNIU_BOARD_WAVESHARE_LCD4=1)
+elseif(SHUNIU_BOARD STREQUAL "waveshare_lcd4b")
+  target_compile_definitions(app PRIVATE SHUNIU_BOARD_WAVESHARE_LCD4B=1)
 elseif(DEFINED SHUNIU_BOARD AND NOT SHUNIU_BOARD STREQUAL "jc4827w543")
   message(FATAL_ERROR "Unknown SHUNIU_BOARD: ${SHUNIU_BOARD}")
 endif()

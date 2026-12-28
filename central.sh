@@ -21,7 +21,10 @@ case $board in
   waveshare_lcd4)
     overlays+=";$PWD/receiver/waveshare_lcd4.overlay"
     confs+=";$PWD/receiver/waveshare_lcd4.conf" ;;
-  *) echo "Unknown SHUNIU_BOARD: $board (jc4827w543 or waveshare_lcd4)" >&2; exit 2 ;;
+  waveshare_lcd4b)
+    overlays+=";$PWD/receiver/waveshare_lcd4b.overlay"
+    confs+=";$PWD/receiver/waveshare_lcd4.conf" ;;
+  *) echo "Unknown SHUNIU_BOARD: $board (jc4827w543, waveshare_lcd4 or waveshare_lcd4b)" >&2; exit 2 ;;
 esac
 if (( $# )); then
   mkdir -p work/central

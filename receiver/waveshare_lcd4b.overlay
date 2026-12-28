@@ -1,0 +1,22 @@
+/*
+ * Waveshare ESP32-S3-Touch-LCD-4B. Applied after receiver.overlay, which
+ * stays the Guition JC4827W543 configuration.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ESP32-S3-WROOM-1-N16R8: 8 MB octal PSRAM holds the RGB frame buffer.
+ * Flash stays at the 4 MB layout from receiver.overlay. */
+&psram0 { size = <DT_SIZE_M(8)>; };
+
+/* GT911, TCA9554, AXP2101, PCF85063, QMI8658, ES8311 and ES7210 share this
+ * bus. 400 kHz shortens the ST7701 setup, which is bit-banged through the
+ * expander; every device on the bus supports it. */
+&i2c0_default { group1 { pinmux = <I2C0_SDA_GPIO47>, <I2C0_SCL_GPIO48>; }; };
+&i2c0 { clock-frequency = <400000>; };
+
+/* Backlight PWM on GPIO4, into the AP3032 boost converter. */
+&panel_led { group1 { pinmux = <LEDC_CH0_GPIO4>; output-enable; }; };
+
+/* The DevKitC base enables SPI2 on GPIO10-13, the panel's red lines. */
+&spi2 { status = "disabled"; };

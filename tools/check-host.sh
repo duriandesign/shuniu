@@ -6,8 +6,8 @@ bash -n watch-flash.sh
 bash -n central.sh
 SHUNIU_USB=test SHUNIU_SERIAL=0123456789AB python3 -B -m unittest test_cards test_receiver_usb test_profile test_layout test_identity test_flash
 out=$(mktemp -d)
-trap 'rm -f "$out"/{mt,pad,rotation,dirty,shortcut,dashboard,delivery,stats,marks,hearth,pipeline,contacts,gt,waveshare}; rmdir "$out"' EXIT
-for name in mt pad rotation dirty shortcut dashboard delivery stats marks hearth pipeline contacts gt waveshare; do
+trap 'rm -f "$out"/{mt,pad,rotation,dirty,shortcut,dashboard,delivery,stats,marks,hearth,pipeline,contacts,gt,waveshare,waveshare4b}; rmdir "$out"' EXIT
+for name in mt pad rotation dirty shortcut dashboard delivery stats marks hearth pipeline contacts gt waveshare waveshare4b; do
     "${CC:-cc}" -std=c11 -O2 -Wall -Wextra "test_$name.c" -o "$out/$name"
     "$out/$name"
 done

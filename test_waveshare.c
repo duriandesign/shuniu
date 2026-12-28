@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Waveshare ESP32-S3-Touch-LCD-4 board file on the host: pixel placement in
-// the PSRAM frame, cache write-back coverage, the DMA ring, expander control
-// and touch mapping. LCD_CAM, GDMA and GPIO are stubbed; no timing is tested.
+// Waveshare ESP32-S3-Touch-LCD-4 and -4B board files on the host: pixel
+// placement in the PSRAM frame, cache write-back coverage, the DMA ring,
+// expander control, the ST7701 setup bitstream and touch mapping. LCD_CAM,
+// GDMA, GPIO and PWM are stubbed; no timing is tested. test_waveshare4b.c
+// builds this file for the 4B.
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -14,31 +16,77 @@
 #define ARG_UNUSED(x) (void)(x)
 #define __aligned(n) __attribute__((aligned(n)))
 struct device { int id; };
-static const struct device gpio0, gpio1, i2c0;
+static const struct device gpio0, gpio1, i2c0, ledc0;
 #define DEVICE_DT_GET(x) (&x)
 #define DT_NODELABEL(x) x
 #define GPIO_OUTPUT_HIGH 1
 #define GPIO_OUTPUT_LOW 2
 #define GPIO_INPUT 3
-static int pin_mode[49];
+// ST7701 3-wire SPI decoder: 9-bit words sampled on SCL rising edges while
+// CS is low. Fed from GPIO levels (LCD-4) or expander writes (4B).
+static int spi_cs = 1, spi_scl, spi_frames;
+static unsigned spi_word, spi_bits, spi_count;
+static uint16_t spi_words[512];
+static void spi_sample(int cs, int scl, int sda) {
+  if (!cs && scl && !spi_scl) {
+    spi_word = spi_word << 1 | sda;
+    if (++spi_bits == 9) {
+      assert(spi_count < 512);
+      spi_words[spi_count++] = spi_word;
+      spi_word = spi_bits = 0;
+    }
+  }
+  if (cs && !spi_cs) { assert(spi_bits == 0); spi_frames++; }
+  spi_cs = cs; spi_scl = scl;
+}
+static int pin_mode[49], pin_level[49];
+static int pin_number(const struct device *d, int pin) { return pin + (d == &gpio1 ? 32 : 0); }
+static void gpio_changed(void) {
+#ifndef WS_TEST_4B
+  spi_sample(pin_level[42], pin_level[2], pin_level[1]);
+#endif
+}
 static int gpio_pin_configure(const struct device *d, int pin, int flags) {
-  pin_mode[pin + (d == &gpio1 ? 32 : 0)] = flags;
+  int n = pin_number(d, pin);
+  pin_mode[n] = flags;
+  if (flags != GPIO_INPUT) pin_level[n] = flags == GPIO_OUTPUT_HIGH;
+  gpio_changed();
   return 0;
 }
+#ifndef WS_TEST_4B  // the 4B drives no GPIO directly except the PWM fallback
 static int gpio_pin_set(const struct device *d, int pin, int value) {
-  (void)d; (void)pin; (void)value;
+  int n = pin_number(d, pin);
+  assert(pin_mode[n] == GPIO_OUTPUT_HIGH || pin_mode[n] == GPIO_OUTPUT_LOW);
+  pin_level[n] = !!value;
+  gpio_changed();
   return 0;
 }
+#endif
 static const struct device *const bus = &i2c0;
-static bool device_is_ready(const struct device *d) { return d == &i2c0; }
+static bool device_is_ready(const struct device *d) { return d == &i2c0 || d == &ledc0; }
+// LEDC: one channel, 500 us period; record the pulse width.
+#define PWM_USEC(us) ((uint32_t)(us) * 1000u)
+#ifdef WS_TEST_4B
+static uint32_t pwm_pulse = UINT32_MAX;
+static int pwm_set(const struct device *d, int ch, uint32_t period, uint32_t pulse, int flags) {
+  assert(d == &ledc0 && ch == 0 && period == PWM_USEC(500) && pulse <= period && !flags);
+  pwm_pulse = pulse;
+  return 0;
+}
+#endif
 // TCA9554: output (1) and configuration (3) registers, with a write log.
-static uint8_t exio_out = 0xff, exio_cfg = 0xff, exio_log[64];
+static uint8_t exio_out = 0xff, exio_cfg = 0xff, exio_log[8192], exio_cfg_at[8192];
 static int exio_writes;
 static int i2c_write(const struct device *d, const uint8_t *msg, int n, int addr) {
   assert(d == &i2c0 && addr == 0x20 && n == 2);
   if (msg[0] == 1) {
     exio_out = msg[1];
-    if (exio_writes < (int)sizeof exio_log) exio_log[exio_writes++] = msg[1];
+    assert(exio_writes < (int)sizeof exio_log);
+    exio_cfg_at[exio_writes] = exio_cfg;
+    exio_log[exio_writes++] = msg[1];
+#ifdef WS_TEST_4B
+    spi_sample(msg[1] & 1, msg[1] >> 2 & 1, msg[1] >> 1 & 1);
+#endif
   } else {
     assert(msg[0] == 3);
     exio_cfg = msg[1];
@@ -152,7 +200,11 @@ static struct { int theme; } prefs;
 static uint16_t display_color(unsigned slot) { return palette[slot] ^ (prefs.theme ? 0x0101 : 0); }
 static uint8_t pixels[480 * 272 / 2];
 static unsigned batch_bursts;
+#ifdef WS_TEST_4B
+#include "receiver/board_waveshare_lcd4b.inc"
+#else
 #include "receiver/board_waveshare_lcd4.inc"
+#endif
 static unsigned gt_factor = 1;
 static uint8_t gt_raw[41];
 
@@ -199,14 +251,39 @@ int main(void) {
 
   // Start-up: latch before direction, LCD reset pulse, then panel and DMA.
   board_lcd_init();
-  assert(exio_log[0] == BIT(3) && exio_cfg == 0xd0);
-  assert(exio_writes >= 3 && !(exio_log[1] & BIT(2)) && (exio_log[2] & BIT(2)));
-  assert(!(exio_out & BIT(1)) && (exio_out & BIT(3)) && vsync_isr);
+  assert(exio_log[0] == WS_EXIO_LATCH && exio_cfg == (uint8_t)~(WS_EXIO_OUTPUTS));
+  assert(exio_writes >= 3 && !(exio_log[1] & BIT(WS_EXIO_LCD_RST)) && (exio_log[2] & BIT(WS_EXIO_LCD_RST)));
+  assert(vsync_isr);
+#ifdef WS_TEST_4B
+  // The amplifier stays off and touch stays in reset through panel setup.
+  for (int i = 0; i < exio_writes; i++) assert(!(exio_log[i] & (BIT(WS_EXIO_AMP) | BIT(WS_EXIO_TP_RST))));
+  assert(exio_out & BIT(WS_EXIO_LCD_CS));
+  const int hsync = 46, vsync = 3, de = 17, pclk = 9;
+#else
+  assert(!(exio_out & BIT(1)) && (exio_out & BIT(3)));
+  const int hsync = 38, vsync = 39, de = 40, pclk = 41;
+#endif
   for (int i = 0; i < 16; i++) assert(routed[ws_data_pins[i]] == LCD_DATA_OUT0_IDX + i);
-  assert(routed[38] == LCD_H_SYNC_IDX && routed[39] == LCD_V_SYNC_IDX);
-  assert(routed[40] == LCD_H_ENABLE_IDX && routed[41] == LCD_PCLK_IDX);
+  assert(routed[hsync] == LCD_H_SYNC_IDX && routed[vsync] == LCD_V_SYNC_IDX);
+  assert(routed[de] == LCD_H_ENABLE_IDX && routed[pclk] == LCD_PCLK_IDX);
+  int used = 0;
+  for (int pin = 0; pin < 49; pin++) used += routed[pin] != 0;
+  assert(used == 20);                  // 16 data lines and 4 controls, no pin twice
   assert(!routed[19] && !routed[20]);  // native USB pins stay untouched
   vsync_isr(NULL);
+
+  // The panel received the init table, then sleep-out and display-on, one
+  // command per chip-select frame.
+  static const struct { uint8_t cmd, len, data[16]; } ops[] = {
+#include "receiver/panel_regs_st7701.inc"
+  };
+  unsigned expect = 0;
+  for (size_t i = 0; i < ARRAY_SIZE(ops); i++) {
+    assert(spi_words[expect++] == ops[i].cmd);
+    for (int j = 0; j < ops[i].len; j++) assert(spi_words[expect++] == (0x100u | ops[i].data[j]));
+  }
+  assert(spi_words[expect++] == 0x11 && spi_words[expect++] == 0x29);
+  assert(spi_count == expect && spi_frames == (int)ARRAY_SIZE(ops) + 2 && spi_cs);
 
   // The DMA ring covers the frame exactly, in 64-byte multiples.
   size_t total = 0;
@@ -220,6 +297,23 @@ int main(void) {
   assert(ws_restart.buffer == (uint8_t *)ws_fb + 34 && ws_restart.dw0.length == WS_CHUNK - 34);
   assert(ws_restart.next == &ws_nodes[1]);
 
+#ifdef WS_TEST_4B
+  // PWM backlight on GPIO4; touch reset with INT driven low by the expander.
+  board_backlight(50);
+  assert(pwm_pulse == PWM_USEC(250));
+  board_backlight(0);
+  assert(pwm_pulse == 0);
+  int before = exio_writes;
+  board_touch_reset();
+  int rise = -1;
+  for (int i = before; i < exio_writes; i++)
+    if (exio_log[i] & BIT(WS_EXIO_TP_RST) && rise < 0) rise = i;
+  assert(rise > before && !(exio_log[rise - 1] & BIT(WS_EXIO_TP_RST)));
+  assert(!(exio_log[rise] & BIT(WS_EXIO_TP_INT)) && !(exio_cfg_at[rise] & BIT(WS_EXIO_TP_INT)));
+  assert(exio_cfg & BIT(WS_EXIO_TP_INT));  // INT released to an input
+  assert(exio_cfg == (uint8_t)~(WS_EXIO_OUTPUTS) && !(exio_out & BIT(WS_EXIO_AMP)));
+  assert(!pin_mode[16]);
+#else
   // Backlight and touch reset through the expander.
   board_backlight(50);
   assert(exio_out & BIT(1));
@@ -229,6 +323,7 @@ int main(void) {
   board_touch_reset();
   assert(!(exio_log[before] & BIT(0)) && (exio_log[before + 1] & BIT(0)));
   assert(pin_mode[16] == GPIO_INPUT);
+#endif
 
   // Full and partial redraws land in the right place and are written back.
   for (size_t i = 0; i < sizeof pixels; i++) pixels[i] = rand();
@@ -277,6 +372,10 @@ int main(void) {
   int ex = WS_ROTATE_180 ? 4 * 240 + 2 : 4 * 240 + 1, ey = WS_ROTATE_180 ? 4 * 100 + 1 : 4 * 100 + 2;
   assert(id == 7 && x == ex && y == ey);
 
+#ifdef WS_TEST_4B
+  printf("waveshare 4b: %u bursts, %d setup writes, rotate180=%d\n", batch_bursts, before, WS_ROTATE_180);
+#else
   printf("waveshare: %u bursts, rotate180=%d\n", batch_bursts, WS_ROTATE_180);
+#endif
   return 0;
 }

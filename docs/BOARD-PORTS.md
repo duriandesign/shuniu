@@ -24,17 +24,28 @@ Start with the smallest change you can test. Keep the existing Guition build as 
 
 Add a board file that implements `receiver/board.inc` instead of editing `panel.c`. The Guition driver writes GPIO registers directly. Changing only the pin numbers may be insufficient. Never apply GT911 calibration data from another unit. The current simulator and Rust screenshot decoder assume 480 × 272; a passing simulation does not validate different geometry.
 
-## Port in progress: Waveshare ESP32-S3-Touch-LCD-4 V3.0
+## Ports in progress: Waveshare ESP32-S3-Touch-LCD-4 V3.0 and -4B
 
-**Untested on hardware.** Build with `SHUNIU_BOARD=waveshare_lcd4 bash central.sh`. Files: `receiver/board_waveshare_lcd4.inc`, `panel_regs_st7701.inc`, `waveshare_lcd4.overlay` and `waveshare_lcd4.conf`.
+**Both untested on hardware.** Build with `SHUNIU_BOARD=waveshare_lcd4 bash central.sh` or `SHUNIU_BOARD=waveshare_lcd4b bash central.sh`. The two boards share `receiver/board_st7701_rgb.inc` and `panel_regs_st7701.inc`; the board files are `board_waveshare_lcd4.inc` and `board_waveshare_lcd4b.inc`, with `waveshare_lcd4.overlay` or `waveshare_lcd4b.overlay` and the shared `waveshare_lcd4.conf`. The two images are not interchangeable.
 
-- 480×480 ST7701S RGB panel streamed from a PSRAM frame buffer at about 40 Hz. The DMA restarts at every vertical blank, so a flash write can disturb one frame.
-- The 480×272 interface is centred; touches on the bands above and below are ignored. Display and touch are turned 180 degrees, as in Waveshare's demo (`WS_ROTATE_180`).
-- The backlight is on or off only. Brightness settings and the dimmed idle screen have no effect.
-- UART0 (GPIO43/44) is wired to the RS485 transceiver, so console output reaches the RS485 terminals.
+Common to both:
+
+- 480×480 ST7701 RGB panel streamed from a PSRAM frame buffer at about 40 Hz. The DMA restarts at every vertical blank, so a flash write can disturb one frame.
+- The 480×272 interface is centred; touches on the bands above and below are ignored. Display and touch are turned 180 degrees (`WS_ROTATE_180`).
 - Flash stays at the 4 MB layout. Precision touch profiles match only the Guition GT911 configuration; expect them to report unsupported.
 
+LCD-4 V3.0:
 
+- The backlight is on or off only. Brightness settings and the dimmed idle screen have no effect.
+- UART0 (GPIO43/44) is wired to the RS485 transceiver, so console output reaches the RS485 terminals.
+
+LCD-4B:
+
+- Native USB is the Type-C port marked **USB-OTG**. The other port is a CH343 USB-to-UART bridge carrying UART0, which gives a console but no keyboard.
+- The panel's setup lines and the touch interrupt are on the TCA9554 expander. Setup takes about 3,800 expander writes at boot, with I²C at 400 kHz. The touch interrupt is not wired to the S3; Shuniu polls the GT911.
+- The backlight is PWM-dimmed on GPIO4.
+- The AXP2101 power manager is left at its defaults. A long press of PWR turns the board off.
+- The 180-degree turn follows the LCD-4. Waveshare's 4B demo uses rotation 0, so check orientation first.
 
 Run the [contribution checks](../CONTRIBUTING.md) and state which board configuration they actually built. Synthetic images are never for flashing. Use a private, board-specific build and a recovery plan for hardware checks.
 

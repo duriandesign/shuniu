@@ -20,7 +20,7 @@ The display board runs the central and the UI on the same MCU. No additional nRF
 
 `receiver/panel.c` drives the UI loop. `gt911.inc` reads contacts; `canvas.inc` and `controls.inc` are shared with the [simulator](SIMULATOR.md). `burst.h` packs strided windows into FIFO blocks. `orientation.h` converts touch coordinates and rectangles. `shortcut.h` handles the three-finger shortcut; `pad.inc`, `digitizer.inc` and `multitouch.h` translate touch input to pointer or contact reports. The desktop interprets native touchpad gestures. Test all four rotations and contact releases after changes.
 
-`views.inc`, `pages.inc`, `tall.inc`, `shell.inc`, `preferences.inc` and `idle.inc` compose the display. `dirty.h`, `mirror.inc` and `flush.inc` handle changed regions, the display mirror and timing. `board.inc` is the board I/O interface (panel setup, window writes, touch reset, backlight); `board_jc4827w543.inc` and `qspi.inc` implement it for the Guition board. Keep drawing code nonblocking and invalidate cached content after orientation or theme changes. See [theming](../receiver/THEMING.md).
+`views.inc`, `pages.inc`, `tall.inc`, `shell.inc`, `preferences.inc` and `idle.inc` compose the display. `dirty.h`, `mirror.inc` and `flush.inc` handle changed regions, the display mirror and timing. `board.inc` is the board I/O interface (panel setup, window writes, touch reset, backlight); `board_jc4827w543.inc` and `qspi.inc` implement it for the Guition board. `board_waveshare_lcd4.inc` and `board_waveshare_lcd4b.inc` implement it for the two Waveshare boards on top of the shared `board_st7701_rgb.inc`. Keep drawing code nonblocking and invalidate cached content after orientation or theme changes. See [theming](../receiver/THEMING.md).
 
 ## Trace a host update
 
